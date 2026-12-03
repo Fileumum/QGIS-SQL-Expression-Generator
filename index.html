@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Konverter Kode ke Ekspresi SQL QGIS</title>
+    <!-- Memuat Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Memuat Google Fonts: Inter & JetBrains Mono -->
+	<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23589632'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='36' fill='%23ffffff'%3EQ%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        qgis: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            800: '#065f46',
+                            900: '#064e3b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Kustomisasi scrollbar halus */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .dark-scroll::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        .dark-scroll::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col antialiased">
+
+    <!-- Notifikasi Toast (Pengganti alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center gap-3 text-sm font-medium">
+            <span id="toast-icon" class="flex items-center justify-center w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path>
+                </svg>
+            </span>
+            <span id="toast-message">Berhasil disalin ke clipboard!</span>
+        </div>
+    </div>
+
+    <!-- Header & Navigasi Tab -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-4 gap-4">
+                <!-- Logo & Judul -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 flex items-center justify-center text-white shadow-md shadow-emerald-600/20 shrink-0">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">QGIS SQL Expression Generator</h1>
+                        <p class="text-xs sm:text-sm text-slate-500">Konversi daftar kode SLS / wilayah ke format kueri spasial QGIS</p>
+                    </div>
+                </div>
+
+                <!-- Tab Menu Navigasi -->
+                <nav class="flex bg-slate-100 p-1 rounded-xl self-start sm:self-auto w-full sm:w-auto" aria-label="Tabs">
+                    <button id="tab-btn-converter" onclick="switchTab('converter')" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-emerald-700 shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                        </svg>
+                        <span>Konverter SQL</span>
+                    </button>
+                    <button id="tab-btn-guide" onclick="switchTab('guide')" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                        </svg>
+                        <span>Panduan & Contoh</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- ========================================== -->
+        <!-- TAB 1: KONVERTER SQL QGIS                  -->
+        <!-- ========================================== -->
+        <section id="view-converter" class="space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- Kolom Kiri: Pengaturan & Input List Kode -->
+                <div class="lg:col-span-6 space-y-5">
+                    
+                    <!-- Kartu 1: Konfigurasi Variabel & Operator -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+                        <!-- Input Nama Variabel / Field -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label for="fieldName" class="block text-sm font-semibold text-slate-800">
+                                    1. Nama Kolom / Variabel Layer
+                                </label>
+                                <span class="text-xs text-slate-400">Sesuaikan dengan atribut layer</span>
+                            </div>
+                            <div class="relative">
+                                <input type="text" id="fieldName" value="idsubsls" placeholder="Contoh: idsubsls"
+                                    class="w-full font-mono text-sm bg-slate-50 border border-slate-300 text-slate-900 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all"
+                                    oninput="generateSQL()">
+                            </div>
+                            <!-- Pilihan Cepat Nama Variabel -->
+                            <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
+                                <span class="text-xs text-slate-500 mr-1">Cepat pilih:</span>
+                                <button type="button" onclick="setFieldName('idsubsls')" class="px-2.5 py-1 text-xs font-mono rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition">idsubsls</button>
+                                <button type="button" onclick="setFieldName('idsls')" class="px-2.5 py-1 text-xs font-mono rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">idsls</button>
+                                <button type="button" onclick="setFieldName('iddesa')" class="px-2.5 py-1 text-xs font-mono rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">iddesa</button>
+                                <button type="button" onclick="setFieldName('idkec')" class="px-2.5 py-1 text-xs font-mono rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">idkec</button>
+                                <button type="button" onclick="setFieldName('kdsubsls')" class="px-2.5 py-1 text-xs font-mono rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">kdsubsls</button>
+                                <button type="button" onclick="setFieldName('kdsls')" class="px-2.5 py-1 text-xs font-mono rounded-lg bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">kdsls</button>
+                            </div>
+                        </div>
+
+                        <hr class="border-slate-100">
+
+                        <!-- Pilihan Format Perintah SQL -->
+                        <div>
+                            <label for="operatorType" class="block text-sm font-semibold text-slate-800 mb-1.5">
+                                2. Pilih Jenis Perintah / Operator SQL
+                            </label>
+                            <select id="operatorType" onchange="generateSQL()"
+                                class="w-full text-sm bg-slate-50 border border-slate-300 text-slate-900 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all cursor-pointer">
+                                <option value="IN">IN — Seleksi daftar kode persis (Standar / Paling Umum)</option>
+                                <option value="NOT_IN">NOT IN — Kecualikan daftar kode tersebut</option>
+                                <option value="LIKE_OR">LIKE '...%' (OR) — Seleksi berdasarkan awalan kode (Prefix)</option>
+                                <option value="NOT_LIKE_AND">NOT LIKE '...%' (AND) — Kecualikan berdasarkan awalan kode</option>
+                                <option value="OR_EQUALS">= '...' (OR) — Gabungan kondisi sama dengan (OR eksplisit)</option>
+                                <option value="ARRAY_CONTAINS">array_contains(...) — Fungsi Array QGIS Expression</option>
+                                <option value="BETWEEN">BETWEEN ... AND ... — Rentang kode awal s.d. akhir</option>
+                                <option value="LIST_ONLY">Daftar Terformat Saja ('kode1', 'kode2', ...)</option>
+                            </select>
+
+                            <!-- Opsi Tambahan -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3.5 pt-3 border-t border-slate-100">
+                                <!-- Tipe Data Kutip -->
+                                <div>
+                                    <span class="block text-xs font-medium text-slate-600 mb-1">Tipe Nilai Atribut:</span>
+                                    <div class="flex rounded-lg bg-slate-100 p-0.5 text-xs">
+                                        <button type="button" id="btn-type-string" onclick="setDataType('string')" class="flex-1 py-1.5 px-2 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition">
+                                            Teks ('...')
+                                        </button>
+                                        <button type="button" id="btn-type-number" onclick="setDataType('number')" class="flex-1 py-1.5 px-2 rounded-md font-medium text-slate-600 hover:text-slate-900 transition">
+                                            Angka (Tanpa ')
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Checkbox Pembersihan & Format -->
+                                <div class="flex flex-col justify-center space-y-1.5">
+                                    <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+                                        <input type="checkbox" id="removeDuplicates" checked onchange="generateSQL()" class="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 border-slate-300">
+                                        <span>Hapus kode duplikat otomatis</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none">
+                                        <input type="checkbox" id="multilineFormat" onchange="generateSQL()" class="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 border-slate-300">
+                                        <span>Tampilkan per baris (Multi-line)</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Kartu 2: Input Daftar Kode Mentah -->
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <label for="rawCodes" class="text-sm font-semibold text-slate-800">
+                                3. Tempel (Paste) Daftar Kode Mentah
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="loadSampleData()" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition flex items-center gap-1">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                                    </svg>
+                                    Muat Contoh 3217
+                                </button>
+                                <button type="button" onclick="clearInput()" class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 border border-slate-200 transition">
+                                    Bersihkan
+                                </button>
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-500 mb-2.5">
+                            Salin langsung kolom dari Excel atau teks dipisahkan baris baru, koma, titik koma, atau spasi.
+                        </p>
+                        <textarea id="rawCodes" rows="10" oninput="generateSQL()"
+                            placeholder="Tempel daftar kode di sini, contoh:&#10;3217030008001200&#10;3217030010001500&#10;3217040008000500"
+                            class="w-full font-mono text-xs sm:text-sm bg-slate-50 border border-slate-300 text-slate-900 rounded-xl p-3.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-all leading-relaxed"></textarea>
+                        
+                        <div class="flex items-center justify-between mt-2.5 text-xs text-slate-500">
+                            <span id="inputStats">0 kode terdeteksi</span>
+                            <span id="duplicateStats" class="text-amber-600 font-medium hidden"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kolom Kanan: Hasil Ekspresi SQL QGIS -->
+                <div class="lg:col-span-6 space-y-5 lg:sticky lg:top-24">
+                    <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-xl overflow-hidden flex flex-col">
+                        <!-- Header Kotak Output -->
+                        <div class="bg-slate-800/80 px-4 sm:px-5 py-3.5 border-b border-slate-700/80 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-2.5">
+                                <div class="flex gap-1.5">
+                                    <span class="w-3 h-3 rounded-full bg-rose-500/80"></span>
+                                    <span class="w-3 h-3 rounded-full bg-amber-500/80"></span>
+                                    <span class="w-3 h-3 rounded-full bg-emerald-500/80"></span>
+                                </div>
+                                <span class="text-xs font-mono font-semibold text-slate-300 uppercase tracking-wider ml-1">Hasil Ekspresi SQL QGIS</span>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="downloadSQL()" title="Unduh sebagai file .txt"
+                                    class="p-2 rounded-lg bg-slate-700/70 hover:bg-slate-700 text-slate-300 hover:text-white transition text-xs font-medium flex items-center gap-1.5">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                                    </svg>
+                                    <span class="hidden sm:inline">Unduh</span>
+                                </button>
+                                <button type="button" onclick="copyOutput()"
+                                    class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+                                    </svg>
+                                    <span>Salin Ekspresi</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Area Teks Output SQL -->
+                        <div class="p-4 sm:p-5 relative">
+                            <textarea id="sqlOutput" readonly rows="13"
+                                placeholder="Hasil ekspresi SQL QGIS akan muncul otomatis di sini setelah Anda memasukkan daftar kode..."
+                                class="w-full bg-transparent text-emerald-300 font-mono text-xs sm:text-sm focus:outline-none resize-y leading-relaxed dark-scroll selection:bg-emerald-500/30 selection:text-white"></textarea>
+                        </div>
+
+                        <!-- Footer Info Output -->
+                        <div class="bg-slate-950/60 px-4 sm:px-5 py-2.5 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                            <span id="outputCharCount">0 karakter</span>
+                            <span class="font-mono text-slate-500">Siap ditempel ke QGIS</span>
+                        </div>
+                    </div>
+
+                    <!-- Kotak Penjelasan Kontekstual Operator Terpilih -->
+                    <div id="operatorContextCard" class="bg-emerald-50/80 border border-emerald-200/80 rounded-2xl p-4 sm:p-5 text-sm text-emerald-950">
+                        <div class="flex items-start gap-3">
+                            <div class="p-2 rounded-xl bg-emerald-100 text-emerald-700 shrink-0 mt-0.5">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </div>
+                            <div class="space-y-1">
+                                <h3 id="contextTitle" class="font-bold text-emerald-900">Kegunaan Perintah IN</h3>
+                                <p id="contextDesc" class="text-xs sm:text-sm text-emerald-800 leading-relaxed">
+                                    Memilih semua fitur/poligon yang nilai kolomnya cocok persis dengan salah satu kode di dalam daftar. Jauh lebih ringkas dan cepat dibandingkan menulis banyak perintah <code class="font-mono bg-emerald-100 px-1 rounded">OR</code>.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- TAB 2: PANDUAN & PENJELASAN KODE           -->
+        <!-- ========================================== -->
+        <section id="view-guide" class="hidden space-y-8">
+            
+            <!-- Bagian 1: Cara Memasukkan ke QGIS -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm">1</span>
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Cara Menggunakan Ekspresi di Aplikasi QGIS</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">Terdapat dua fitur utama di QGIS untuk menempelkan hasil ekspresi SQL ini:</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                    <!-- Metode A -->
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-slate-900 text-sm">A. Select by Expression (Menyorot Peta)</span>
+                            <kbd class="px-2 py-0.5 text-xs font-mono bg-white border border-slate-300 rounded shadow-xs text-slate-700">Ctrl + F3</kbd>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                            Digunakan jika Anda ingin <strong>menyeleksi (membuat berwarna kuning)</strong> poligon SLS tertentu tanpa menyembunyikan poligon lainnya, misalnya untuk disalin ke layer baru (<em>Export Selected Features</em>).
+                        </p>
+                        <ol class="text-xs text-slate-600 list-decimal list-inside space-y-1 pt-1">
+                            <li>Klik layer peta pada panel <strong>Layers</strong>.</li>
+                            <li>Tekan <code class="font-mono text-slate-800">Ctrl + F3</code> atau klik ikon <em>Select Features by Expression</em>.</li>
+                            <li>Tempel (Paste) hasil ekspresi ke kotak sebelah kiri, lalu klik <strong>Select Features</strong>.</li>
+                        </ol>
+                    </div>
+
+                    <!-- Metode B -->
+                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="font-bold text-slate-900 text-sm">B. Filter Layer / Query Builder (Menyaring Tampilan)</span>
+                            <kbd class="px-2 py-0.5 text-xs font-mono bg-white border border-slate-300 rounded shadow-xs text-slate-700">Ctrl + F</kbd>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                            Digunakan jika Anda ingin <strong>hanya menampilkan</strong> poligon yang masuk dalam daftar kode dan menyembunyikan sisanya dari kanvas peta maupun tabel atribut.
+                        </p>
+                        <ol class="text-xs text-slate-600 list-decimal list-inside space-y-1 pt-1">
+                            <li>Klik kanan pada layer peta &rarr; pilih <strong>Filter...</strong> (atau tekan <code class="font-mono text-slate-800">Ctrl + F</code>).</li>
+                            <li>Tempel hasil ekspresi ke kotak <em>Provider Specific Filter Expression</em>.</li>
+                            <li>Klik <strong>OK</strong> (ikon corong filter akan muncul di samping nama layer).</li>
+                        </ol>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bagian 2: Penjelasan Lengkap Jenis Perintah SQL -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+                <div class="flex items-center gap-3">
+                    <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-sm">2</span>
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Penjelasan Kode & Jenis Perintah SQL QGIS</h2>
+                        <p class="text-xs sm:text-sm text-slate-500">Pilih jenis perintah yang paling sesuai dengan kebutuhan pengolahan peta Anda:</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    
+                    <!-- Card IN -->
+                    <div class="border border-slate-200 rounded-xl p-4 space-y-2.5 hover:border-emerald-300 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-800 font-mono text-xs font-bold">IN (...)</span>
+                            <span class="text-xs text-emerald-600 font-semibold">Rekomendasi Utama</span>
+                        </div>
+                        <h3 class="font-bold text-slate-900 text-sm">Seleksi Daftar Kode Persis</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Mencari fitur yang nilai kolomnya sama persis dengan salah satu nilai dalam kurung. Sangat efisien untuk menyeleksi puluhan hingga ribuan kode Sub-SLS sekaligus.
+                        </p>
+                        <div class="bg-slate-900 text-emerald-300 font-mono text-xs p-3 rounded-lg overflow-x-auto">
+                            "idsubsls" IN ('3217030008001200', '3217030010001500')
+                        </div>
+                    </div>
+
+                    <!-- Card NOT IN -->
+                    <div class="border border-slate-200 rounded-xl p-4 space-y-2.5 hover:border-emerald-300 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-md bg-rose-100 text-rose-800 font-mono text-xs font-bold">NOT IN (...)</span>
+                            <span class="text-xs text-slate-400">Pengecualian</span>
+                        </div>
+                        <h3 class="font-bold text-slate-900 text-sm">Kecualikan Daftar Kode</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Kebalikan dari <code class="font-mono">IN</code>. Menampilkan atau memilih semua poligon <strong>kecuali</strong> kode-kode yang tercantum di dalam daftar. Cocok untuk membuang wilayah non-sampel atau area hutan/waduk.
+                        </p>
+                        <div class="bg-slate-900 text-emerald-300 font-mono text-xs p-3 rounded-lg overflow-x-auto">
+                            "idsubsls" NOT IN ('3217030008001200', '3217030010001500')
+                        </div>
+                    </div>
+
+                    <!-- Card LIKE -->
+                    <div class="border border-slate-200 rounded-xl p-4 space-y-2.5 hover:border-emerald-300 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-md bg-amber-100 text-amber-800 font-mono text-xs font-bold">LIKE '...%' (OR)</span>
+                            <span class="text-xs text-amber-700 font-semibold">Pencarian Awalan</span>
+                        </div>
+                        <h3 class="font-bold text-slate-900 text-sm">Seleksi Berdasarkan Kode Kecamatan / Desa</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Tanda persen <code class="font-mono font-bold">%</code> adalah <em>wildcard</em> yang mewakili karakter apa pun setelahnya. Jika Anda hanya punya kode desa 10 digit (misal <code class="font-mono">3217030008</code>), perintah ini otomatis mengambil seluruh SLS di desa tersebut!
+                        </p>
+                        <div class="bg-slate-900 text-emerald-300 font-mono text-xs p-3 rounded-lg overflow-x-auto">
+                            "idsubsls" LIKE '3217030008%' OR "idsubsls" LIKE '3217040008%'
+                        </div>
+                    </div>
+
+                    <!-- Card NOT LIKE -->
+                    <div class="border border-slate-200 rounded-xl p-4 space-y-2.5 hover:border-emerald-300 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-md bg-purple-100 text-purple-800 font-mono text-xs font-bold">NOT LIKE '...%' (AND)</span>
+                            <span class="text-xs text-slate-400">Filter Wilayah</span>
+                        </div>
+                        <h3 class="font-bold text-slate-900 text-sm">Kecualikan Wilayah Berdasarkan Awalan</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Menyaring keluar seluruh SLS yang berada di bawah kode kecamatan atau desa tertentu. Menggunakan penghubung <code class="font-mono font-bold">AND</code> agar semua syarat pengecualian terpenuhi bersamaan.
+                        </p>
+                        <div class="bg-slate-900 text-emerald-300 font-mono text-xs p-3 rounded-lg overflow-x-auto">
+                            "idsubsls" NOT LIKE '3217030%' AND "idsubsls" NOT LIKE '3217040%'
+                        </div>
+                    </div>
+
+                    <!-- Card OR EQUALS -->
+                    <div class="border border-slate-200 rounded-xl p-4 space-y-2.5 hover:border-emerald-300 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-md bg-blue-100 text-blue-800 font-mono text-xs font-bold">= '...' (OR)</span>
+                            <span class="text-xs text-slate-400">Kompatibilitas Penuh</span>
+                        </div>
+                        <h3 class="font-bold text-slate-900 text-sm">Gabungan Kondisi Sama Dengan (OR)</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Menuliskan perbandingan satu per satu dengan penghubung <code class="font-mono">OR</code>. Berguna jika Anda menggabungkan syarat dengan kolom lain (misalnya kondisi <code class="font-mono">status = 'Aktif'</code>) atau menggunakan driver database lama.
+                        </p>
+                        <div class="bg-slate-900 text-emerald-300 font-mono text-xs p-3 rounded-lg overflow-x-auto">
+                            "idsubsls" = '3217030008001200' OR "idsubsls" = '3217030010001500'
+                        </div>
+                    </div>
+
+                    <!-- Card BETWEEN -->
+                    <div class="border border-slate-200 rounded-xl p-4 space-y-2.5 hover:border-emerald-300 transition">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2.5 py-1 rounded-md bg-teal-100 text-teal-800 font-mono text-xs font-bold">BETWEEN ... AND ...</span>
+                            <span class="text-xs text-slate-400">Rentang Kode</span>
+                        </div>
+                        <h3 class="font-bold text-slate-900 text-sm">Seleksi Rentang Kode Awal Hingga Akhir</h3>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Mengambil nilai terkecil dan terbesar dari daftar kode Anda, lalu menyeleksi semua poligon yang berada di antara rentang tersebut. Sangat praktis untuk menyeleksi seluruh SLS dalam 1 kecamatan (misal dari <code class="font-mono">...000100</code> s.d. <code class="font-mono">...999900</code>).
+                        </p>
+                        <div class="bg-slate-900 text-emerald-300 font-mono text-xs p-3 rounded-lg overflow-x-auto">
+                            "idsubsls" BETWEEN '3217030008001200' AND '3217150009003300'
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Bagian 3: Tips Penting Kode Wilkerstat / BPS -->
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 space-y-3">
+                <div class="flex items-center gap-2.5 text-amber-900">
+                    <svg class="w-6 h-6 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                    <h3 class="font-bold text-base">Tips Penting Struktur Kode Sub-SLS (16 Digit) di QGIS</h3>
+                </div>
+                <ul class="text-xs sm:text-sm text-amber-900/90 space-y-2 list-disc list-inside leading-relaxed">
+                    <li>
+                        <strong>Gunakan Tanda Kutip Tunggal (<code class="font-mono bg-amber-100 px-1 rounded">'...'</code>):</strong> Kode 16 digit seperti <code class="font-mono">3217030008001200</code> di shapefile/GeoPackage disimpan sebagai tipe <strong>Text / String</strong> (karena angka 16 digit melebihi batas integer 32-bit dan membutuhkan angka nol di depan). Selalu biarkan opsi <em>Teks ('...')</em> aktif.
+                    </li>
+                    <li>
+                        <strong>Tanda Kutip Ganda untuk Nama Kolom (<code class="font-mono bg-amber-100 px-1 rounded">"idsubsls"</code>):</strong> Di standar SQL QGIS, nama kolom/field diapit oleh tanda kutip ganda (<code class="font-mono">"</code>), sedangkan isi nilainya diapit oleh tanda kutip tunggal (<code class="font-mono">'</code>).
+                    </li>
+                    <li>
+                        <strong>Bedah Struktur 16 Digit:</strong> <code class="font-mono font-semibold">32</code> (Provinsi) + <code class="font-mono font-semibold">17</code> (Kabupaten) + <code class="font-mono font-semibold">030</code> (Kecamatan) + <code class="font-mono font-semibold">008</code> (Desa) + <code class="font-mono font-semibold">0012</code> (Kode SLS) + <code class="font-mono font-semibold">00</code> (Kode Sub-SLS). Anda dapat memotong digit belakangnya lalu menggunakan operator <strong>LIKE '...%'</strong> untuk menyeleksi tingkat desa atau kecamatan.
+                    </li>
+                </ul>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <span>QGIS SQL Expression Generator &bull; Utilitas Pengolahan Data Spasial & Wilkerstat</span>
+            <span>Mendukung Select by Expression &amp; Layer Query Builder</span>
+        </div>
+    </footer>
+
+    <script>
+        // State Aplikasi
+        let currentDataType = 'string'; // 'string' atau 'number'
+        let toastTimeout = null;
+
+        // Data Contoh dari Pengguna (Kabupaten Bandung Barat - 3217)
+        const SAMPLE_CODES = `3217030008001200
+3217030010001500
+3217040008000500
+3217050012000100
+3217050013006300
+3217050015002700
+3217050017001600
+3217070002003200
+3217070004000700
+3217070005004700
+3217071003000500
+3217071006002700
+3217080004007200
+3217080005001400
+3217080012004200
+3217090002001900
+3217090003001800
+3217090004004200
+3217090006009800
+3217090008002700
+3217100002000500
+3217100003014200
+3217100005000100
+3217100006006400
+3217100011000700
+3217110001000800
+3217110001007400
+3217110003004300
+3217110005007200
+3217120003004600
+3217120007004200
+3217120010006600
+3217120011001600
+3217120015005600
+3217130003002300
+3217130004000900
+3217140003003800
+3217140004002600
+3217140012000600
+3217150004001400
+3217150004004900
+3217150009003300`;
+
+        // Penjelasan kontekstual tiap operator
+        const OPERATOR_INFO = {
+            'IN': {
+                title: 'Kegunaan Perintah IN (...)',
+                desc: 'Memilih semua poligon/fitur yang nilai kolomnya cocok persis dengan salah satu kode di dalam daftar. Paling efisien, ringkas, dan menjadi standar utama di QGIS.'
+            },
+            'NOT_IN': {
+                title: 'Kegunaan Perintah NOT IN (...)',
+                desc: 'Mengecualikan seluruh kode yang ada di daftar. QGIS akan menampilkan atau menyeleksi semua fitur selain kode-kode tersebut.'
+            },
+            'LIKE_OR': {
+                title: 'Kegunaan Perintah LIKE \'...%\' (OR)',
+                desc: 'Menyeleksi fitur berdasarkan awalan kode (prefix). Tanda % berarti "diikuti karakter apa saja". Cocok jika daftar kode Anda adalah kode Desa (10 digit) atau Kecamatan (7 digit) untuk mengambil seluruh SLS di bawahnya.'
+            },
+            'NOT_LIKE_AND': {
+                title: 'Kegunaan Perintah NOT LIKE \'...%\' (AND)',
+                desc: 'Menyaring keluar seluruh fitur yang memiliki awalan kode tersebut. Menggunakan penghubung AND agar seluruh kode awalan dalam daftar ikut dikecualikan.'
+            },
+            'OR_EQUALS': {
+                title: 'Kegunaan Perintah = \'...\' (OR)',
+                desc: 'Menuliskan kondisi perbandingan satu per satu dengan penghubung OR. Mudah digabungkan dengan ekspresi logika tambahan menggunakan tanda kurung (...).'
+            },
+            'ARRAY_CONTAINS': {
+                title: 'Kegunaan Fungsi array_contains(...)',
+                desc: 'Fungsi bawaan Expression Engine QGIS untuk memeriksa apakah nilai kolom terdapat di dalam sebuah array. Bekerja sangat baik pada fitur Select by Expression (Ctrl+F3).'
+            },
+            'BETWEEN': {
+                title: 'Kegunaan Perintah BETWEEN ... AND ...',
+                desc: 'Mengambil nilai paling awal dan paling akhir dari daftar kode Anda (diurutkan), lalu menyeleksi seluruh kode yang berada di dalam rentang tersebut.'
+            },
+            'LIST_ONLY': {
+                title: 'Kegunaan Daftar Terformat Saja',
+                desc: 'Hanya menghasilkan daftar kode yang sudah diberi tanda kutip dan dipisahkan koma, siap ditempel ke dalam klausa SQL kustom buatan Anda sendiri.'
+            }
+        };
+
+        // Fungsi pindah tab menu
+        function switchTab(tabName) {
+            const viewConverter = document.getElementById('view-converter');
+            const viewGuide = document.getElementById('view-guide');
+            const btnConverter = document.getElementById('tab-btn-converter');
+            const btnGuide = document.getElementById('tab-btn-guide');
+
+            if (tabName === 'converter') {
+                viewConverter.classList.remove('hidden');
+                viewGuide.classList.add('hidden');
+
+                btnConverter.className = 'flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-emerald-700 shadow-sm';
+                btnGuide.className = 'flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all';
+            } else {
+                viewConverter.classList.add('hidden');
+                viewGuide.classList.remove('hidden');
+
+                btnGuide.className = 'flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all bg-white text-emerald-700 shadow-sm';
+                btnConverter.className = 'flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition-all';
+            }
+        }
+
+        // Mengatur nama variabel/kolom dari tombol cepat
+        function setFieldName(name) {
+            document.getElementById('fieldName').value = name;
+            generateSQL();
+        }
+
+        // Mengatur tipe data (String vs Number)
+        function setDataType(type) {
+            currentDataType = type;
+            const btnStr = document.getElementById('btn-type-string');
+            const btnNum = document.getElementById('btn-type-number');
+
+            if (type === 'string') {
+                btnStr.className = 'flex-1 py-1.5 px-2 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition';
+                btnNum.className = 'flex-1 py-1.5 px-2 rounded-md font-medium text-slate-600 hover:text-slate-900 transition';
+            } else {
+                btnNum.className = 'flex-1 py-1.5 px-2 rounded-md font-semibold bg-white text-slate-900 shadow-sm transition';
+                btnStr.className = 'flex-1 py-1.5 px-2 rounded-md font-medium text-slate-600 hover:text-slate-900 transition';
+            }
+            generateSQL();
+        }
+
+        // Memuat contoh data 3217
+        function loadSampleData() {
+            document.getElementById('rawCodes').value = SAMPLE_CODES;
+            generateSQL();
+            showToast('Contoh 42 kode Sub-SLS (3217) dimuat');
+        }
+
+        // Membersihkan input
+        function clearInput() {
+            document.getElementById('rawCodes').value = '';
+            generateSQL();
+            showToast('Input berhasil dibersihkan');
+        }
+
+        // Memformat nilai satuan (dengan kutip tunggal jika string)
+        function formatValue(val, suffix = '') {
+            const fullVal = val + suffix;
+            if (currentDataType === 'number' && suffix === '') {
+                return fullVal;
+            }
+            // Escape tanda kutip tunggal jika ada di dalam teks
+            const escaped = fullVal.replace(/'/g, "''");
+            return `'${escaped}'`;
+        }
+
+        // Fungsi utama generator SQL QGIS
+        function generateSQL() {
+            const rawText = document.getElementById('rawCodes').value;
+            const rawField = document.getElementById('fieldName').value.trim();
+            const field = rawField ? `"${rawField.replace(/"/g, '')}"` : `"idsubsls"`;
+            const operator = document.getElementById('operatorType').value;
+            const removeDup = document.getElementById('removeDuplicates').checked;
+            const isMultiline = document.getElementById('multilineFormat').checked;
+
+            // Perbarui kartu penjelasan operator
+            const info = OPERATOR_INFO[operator];
+            if (info) {
+                document.getElementById('contextTitle').textContent = info.title;
+                document.getElementById('contextDesc').textContent = info.desc;
+            }
+
+            // Parsing daftar kode (mendukung pemisah baris baru, koma, titik koma, spasi, tab)
+            let tokens = rawText
+                .split(/[\r\n,;\t\s]+/)
+                .map(item => item.replace(/^['"]+|['"]+$/g, '').trim()) // hapus tanda kutip bawaan jika ter-copy
+                .filter(item => item.length > 0);
+
+            const totalBeforeDedup = tokens.length;
+            let duplicateCount = 0;
+
+            if (removeDup && tokens.length > 0) {
+                const uniqueSet = new Set(tokens);
+                duplicateCount = totalBeforeDedup - uniqueSet.size;
+                tokens = Array.from(uniqueSet);
+            }
+
+            // Update statistik input
+            const inputStats = document.getElementById('inputStats');
+            const dupStats = document.getElementById('duplicateStats');
+            inputStats.textContent = `${tokens.length} kode valid terdeteksi`;
+
+            if (duplicateCount > 0) {
+                dupStats.textContent = `(${duplicateCount} duplikat dihapus)`;
+                dupStats.classList.remove('hidden');
+            } else {
+                dupStats.classList.add('hidden');
+            }
+
+            const outputArea = document.getElementById('sqlOutput');
+            const charCountEl = document.getElementById('outputCharCount');
+
+            if (tokens.length === 0) {
+                outputArea.value = '';
+                charCountEl.textContent = '0 karakter';
+                return;
+            }
+
+            let result = '';
+            const sep = isMultiline ? ',\n  ' : ', ';
+
+            switch (operator) {
+                case 'IN': {
+                    const formatted = tokens.map(t => formatValue(t));
+                    result = isMultiline
+                        ? `${field} IN (\n  ${formatted.join(sep)}\n)`
+                        : `${field} IN (${formatted.join(sep)})`;
+                    break;
+                }
+                case 'NOT_IN': {
+                    const formatted = tokens.map(t => formatValue(t));
+                    result = isMultiline
+                        ? `${field} NOT IN (\n  ${formatted.join(sep)}\n)`
+                        : `${field} NOT IN (${formatted.join(sep)})`;
+                    break;
+                }
+                case 'LIKE_OR': {
+                    const joiner = isMultiline ? '\nOR ' : ' OR ';
+                    const conditions = tokens.map(t => `${field} LIKE ${formatValue(t, '%')}`);
+                    result = conditions.join(joiner);
+                    break;
+                }
+                case 'NOT_LIKE_AND': {
+                    const joiner = isMultiline ? '\nAND ' : ' AND ';
+                    const conditions = tokens.map(t => `${field} NOT LIKE ${formatValue(t, '%')}`);
+                    result = conditions.join(joiner);
+                    break;
+                }
+                case 'OR_EQUALS': {
+                    const joiner = isMultiline ? '\nOR ' : ' OR ';
+                    const conditions = tokens.map(t => `${field} = ${formatValue(t)}`);
+                    result = conditions.join(joiner);
+                    break;
+                }
+                case 'ARRAY_CONTAINS': {
+                    const formatted = tokens.map(t => formatValue(t));
+                    result = isMultiline
+                        ? `array_contains(\n  array(\n    ${formatted.join(',\n    ')}\n  ),\n  ${field}\n)`
+                        : `array_contains(array(${formatted.join(', ')}), ${field})`;
+                    break;
+                }
+                case 'BETWEEN': {
+                    // Urutkan kode untuk mendapatkan nilai awal dan akhir
+                    const sorted = [...tokens].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+                    const minVal = sorted[0];
+                    const maxVal = sorted[sorted.length - 1];
+                    result = `${field} BETWEEN ${formatValue(minVal)} AND ${formatValue(maxVal)}`;
+                    break;
+                }
+                case 'LIST_ONLY': {
+                    const formatted = tokens.map(t => formatValue(t));
+                    result = formatted.join(isMultiline ? ',\n' : ', ');
+                    break;
+                }
+            }
+
+            outputArea.value = result;
+            charCountEl.textContent = `${result.length.toLocaleString('id-ID')} karakter`;
+        }
+
+        // Fungsi Salin ke Clipboard (Aman untuk lingkungan iFrame)
+        function copyOutput() {
+            const outputArea = document.getElementById('sqlOutput');
+            if (!outputArea.value.trim()) {
+                showToast('Belum ada ekspresi SQL untuk disalin', true);
+                return;
+            }
+
+            outputArea.select();
+            outputArea.setSelectionRange(0, 999999);
+
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast('Ekspresi SQL berhasil disalin ke clipboard!');
+                } else {
+                    showToast('Gagal menyalin otomatis, silakan tekan Ctrl+C', true);
+                }
+            } catch (err) {
+                showToast('Gagal menyalin otomatis, silakan tekan Ctrl+C', true);
+            }
+            window.getSelection().removeAllRanges();
+        }
+
+        // Fungsi Unduh hasil ekspresi ke file .txt
+        function downloadSQL() {
+            const content = document.getElementById('sqlOutput').value;
+            if (!content.trim()) {
+                showToast('Belum ada ekspresi SQL untuk diunduh', true);
+                return;
+            }
+
+            const field = document.getElementById('fieldName').value.trim() || 'idsubsls';
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `qgis_sql_${field}.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`File qgis_sql_${field}.txt berhasil diunduh`);
+        }
+
+        // Menampilkan notifikasi toast
+        function showToast(message, isWarning = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+
+            toastMsg.textContent = message;
+            if (isWarning) {
+                toastIcon.className = 'flex items-center justify-center w-6 h-6 rounded-full bg-amber-500/20 text-amber-400';
+                toastIcon.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01"></path></svg>`;
+            } else {
+                toastIcon.className = 'flex items-center justify-center w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400';
+                toastIcon.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>`;
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Inisialisasi saat halaman dimuat
+        window.onload = function () {
+            loadSampleData();
+        };
+    </script>
+</body>
+</html>
